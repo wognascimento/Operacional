@@ -69,15 +69,48 @@ internal static class MalaDiretaMontagem
         using var zip = ZipFile.Open(carta, ZipArchiveMode.Update);
         var settingsEntry = zip.GetEntry("word/settings.xml")
             ?? throw new InvalidDataException("O modelo nao possui configuracoes de mala direta.");
-        var relsEntry = zip.GetEntry("word/_rels/settings.xml.rels")
-            ?? throw new InvalidDataException("O modelo nao possui vinculos de mala direta.");
+        var relsEntry = zip.GetEntry("word/_rels/settings.xml.rels");
         var settings = LerXml(settingsEntry);
-        var rels = LerXml(relsEntry);
         XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
         XNamespace r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         XNamespace package = "http://schemas.openxmlformats.org/package/2006/relationships";
-        var merge = settings.Root?.Element(w + "mailMerge")
-            ?? throw new InvalidDataException("O modelo nao esta configurado como mala direta.");
+        var rels = relsEntry == null
+            ? new XDocument(new XElement(package + "Relationships"))
+            : LerXml(relsEntry);
+        relsEntry ??= zip.CreateEntry("word/_rels/settings.xml.rels");
+        var merge = settings.Root?.Element(w + "mailMerge");
+        if (merge == null)
+        {
+            merge = new XElement(w + "mailMerge",
+                new XElement(w + "mainDocumentType", new XAttribute(w + "val", "formLetters")),
+                new XElement(w + "linkToQuery"),
+                new XElement(w + "dataType", new XAttribute(w + "val", "native")),
+                new XElement(w + "connectString"),
+                new XElement(w + "query"),
+                new XElement(w + "dataSource"),
+                new XElement(w + "odso",
+                    new XElement(w + "udl"),
+                    new XElement(w + "table"),
+                    new XElement(w + "src"),
+                    new XElement(w + "type", new XAttribute(w + "val", "database")),
+                    new XElement(w + "fHdr")));
+            // mailMerge antecede revisionView e as opcoes de protecao em settings.
+            var anteriores = new HashSet<string>
+            {
+                "writeProtection", "view", "zoom", "removePersonalInformation",
+                "removeDateAndTime", "doNotDisplayPageBoundaries", "displayBackgroundShape",
+                "printPostScriptOverText", "printFractionalCharacterWidth", "printFormsData",
+                "embedTrueTypeFonts", "embedSystemFonts", "saveSubsetFonts", "saveFormsData",
+                "mirrorMargins", "alignBordersAndEdges", "bordersDoNotSurroundHeader",
+                "bordersDoNotSurroundFooter", "gutterAtTop", "hideSpellingErrors",
+                "hideGrammaticalErrors", "activeWritingStyle", "proofState", "formsDesign",
+                "attachedTemplate", "linkStyles", "stylePaneFormatFilter", "stylePaneSortMethod",
+                "documentType"
+            };
+            var proximo = settings.Root!.Elements().FirstOrDefault(e => !anteriores.Contains(e.Name.LocalName));
+            if (proximo == null) settings.Root.Add(merge);
+            else proximo.AddBeforeSelf(merge);
+        }
         var odso = merge.Element(w + "odso")
             ?? throw new InvalidDataException("Fonte de dados da mala direta nao configurada.");
         var connection = new DbConnectionStringBuilder
@@ -91,14 +124,21 @@ internal static class MalaDiretaMontagem
         SetValue(merge, w + "query", $"SELECT * FROM [{nomePlanilha}$]", w);
         SetValue(odso, w + "udl", connection, w);
         SetValue(odso, w + "table", nomePlanilha + "$", w);
-        var ids = new[] { merge.Element(w + "dataSource"), odso.Element(w + "src") }
-            .Select(e => (string?)e?.Attribute(r + "id")).ToArray();
-        foreach (var id in ids)
+        foreach (var source in new[] { merge.Element(w + "dataSource"), odso.Element(w + "src") })
         {
+            if (source == null) throw new InvalidDataException("Fonte da mala direta incompleta.");
+            var id = (string?)source.Attribute(r + "id");
             var relationship = rels.Root?.Elements(package + "Relationship")
                 .SingleOrDefault(e => (string?)e.Attribute("Id") == id);
             if (string.IsNullOrWhiteSpace(id) || relationship == null)
-                throw new InvalidDataException("Vinculo da fonte de dados ausente no modelo.");
+            {
+                id = "rId" + Guid.NewGuid().ToString("N");
+                relationship = new XElement(package + "Relationship",
+                    new XAttribute("Id", id),
+                    new XAttribute("Type", r.NamespaceName + "/mailMergeSource"));
+                rels.Root!.Add(relationship);
+                source.SetAttributeValue(r + "id", id);
+            }
             relationship.SetAttributeValue("Target", new Uri(caminho).AbsoluteUri);
             relationship.SetAttributeValue("TargetMode", "External");
         }

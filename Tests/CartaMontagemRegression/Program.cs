@@ -52,7 +52,8 @@ internal static class Program
             Check(original.SequenceEqual(File.ReadAllBytes(template)), "Original template was modified.");
             using var before = ZipFile.OpenRead(template);
             using var after = ZipFile.OpenRead(carta);
-            Check(before.Entries.Count == after.Entries.Count, "Document parts changed.");
+            var novasPartes = before.GetEntry("word/_rels/settings.xml.rels") == null ? 1 : 0;
+            Check(before.Entries.Count + novasPartes == after.Entries.Count, "Unexpected document parts changed.");
             foreach (var entry in before.Entries)
             {
                 if (entry.FullName is "word/settings.xml" or "word/_rels/settings.xml.rels") continue;

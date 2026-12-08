@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>icones\logo.ico</ApplicationIcon>
-    <Version>2.0.0.16</Version>
-    <AssemblyVersion>2.0.0.16</AssemblyVersion>
-    <FileVersion>2.0.0.16</FileVersion>
+    <Version>2.0.0.17</Version>
+    <AssemblyVersion>2.0.0.17</AssemblyVersion>
+    <FileVersion>2.0.0.17</FileVersion>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
@@ -148,6 +148,10 @@
     </None>
     <None Update="Modelos\MODELO_CARTA_APOIO_MONTAGEM.docx">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Modelos\MODELO_CARTA_APOIO_DESMONTAGEM.docx">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </None>
     <None Update="Modelos\MODELO_MANUTENÇÃO.docx">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

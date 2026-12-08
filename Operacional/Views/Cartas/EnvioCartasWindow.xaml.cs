@@ -42,6 +42,7 @@ public partial class EnvioCartasWindow : Window
             "INICIO_MONTAGEM" => $"INICIO MONTAGEM DECORAÇÃO DE NATAL {ano}",
             "TRANSPORTE_MONTAGEM" => $"TRANSPORTE PARA A MONTAGEM DECORAÇÃO DE NATAL {ano}",
             "APOIO_MONTAGEM" => $"EQUIPAMENTO DE APOIO PARA A MONTAGEM DECORAÇÃO DE NATAL {ano}",
+            "APOIO_DESMONTAGEM" => $"EQUIPAMENTO DE APOIO PARA A DESMONTAGEM DECORAÇÃO DE NATAL {ano}",
             "MANUTENCAO" => $"MANUTENÇÃO DECORAÇÃO DE NATAL {ano}",
             _ => throw new ArgumentException("Tipo de carta desconhecido.")
         };

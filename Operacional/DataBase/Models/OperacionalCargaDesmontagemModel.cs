@@ -4,6 +4,7 @@ namespace Operacional.DataBase.Models;
 
 public class OperacionalCargaDesmontagemModel
 {
+    public string? versao { get; set; }
     public int id { get; set; }
     public string siglaserv { get; set; }
     public DateTime? data_chegada_shopping { get; set; }

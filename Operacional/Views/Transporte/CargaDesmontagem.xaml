@@ -39,7 +39,7 @@
                 <telerik:GridViewDataColumn Header="volume carga desmontagem" DataMemberBinding="{Binding volume_carga_desmontagem}" />
                 <telerik:GridViewDataColumn Header="obs recebimento" DataMemberBinding="{Binding obs_recebimento}"/>
                 <telerik:GridViewDataColumn Header="data chegada galpao" DataMemberBinding="{Binding data_chegada_galpao, StringFormat=\{0:dd/MM/yyyy\}}" />
-                <telerik:GridViewDataColumn Header="hora chegada galpao" DataMemberBinding="{Binding hora_chegada_galpao, StringFormat=\{0:hh/mm\}}" />
+                <telerik:GridViewDataColumn Header="hora chegada galpao" DataMemberBinding="{Binding hora_chegada_galpao, StringFormat=\{0:HH:mm\}}" />
                 <telerik:GridViewDataColumn Header="obs embalagem" DataMemberBinding="{Binding obs_embalagem}" />
                 <telerik:GridViewDataColumn Header="vl_est_frete" DataMemberBinding="{Binding vl_est_frete}"/>
                 <telerik:GridViewDataColumn Header="vl_est_seguro" DataMemberBinding="{Binding vl_est_seguro}"/>

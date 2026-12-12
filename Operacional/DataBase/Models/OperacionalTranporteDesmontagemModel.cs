@@ -2,6 +2,7 @@
 
 public class OperacionalTranporteDesmontagemModel
 {
+    public string? versao { get; set; }
     public string siglaserv { get; set; }
     public int prazo_chegada { get; set; }
     public int volume_carga_desmontagem { get; set; }

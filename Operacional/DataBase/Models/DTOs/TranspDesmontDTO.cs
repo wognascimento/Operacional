@@ -4,6 +4,7 @@ namespace Operacional.DataBase.Models.DTOs;
 
 public class TranspDesmontDTO
 {
+    public string? versao { get; set; }
     public string? siglaserv { get; set; }
     public string? transporte { get; set; }
     public string? regiao { get; set; }

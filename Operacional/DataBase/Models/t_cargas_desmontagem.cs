@@ -2,6 +2,7 @@
 
 public class t_cargas_desmontagem
 {
+    public string? versao { get; set; }
     public long id { get; set; }
     public string siglaserv { get; set; }
     public DateTime? data_chegada_shopping { get; set; }

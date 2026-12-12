@@ -31,7 +31,6 @@
                                                 SelectedValueMemberPath="nometransportadora" 
                                                 DistinctValuesSearchMode="Contains"/>
                 <telerik:GridViewDataColumn DataMemberBinding="{Binding cubagem_por_produto}" IsReadOnly="True"/>
-                <telerik:GridViewDataColumn DataMemberBinding="{Binding volume_carga_desmontagem}" />
                 <telerik:GridViewDataColumn DataMemberBinding="{Binding cubagem_expedida}" DataFormatString="{}{0:N2}" IsReadOnly="True"/>
                 <telerik:GridViewDataColumn DataMemberBinding="{Binding perc_shop}" DataFormatString="{}{0:P2}" IsReadOnly="True"/>
                 <telerik:GridViewDataColumn DataMemberBinding="{Binding transporte}" IsReadOnly="True"/>
@@ -69,7 +68,7 @@
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding descarga_caminhao}" />
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding obs_recebimento}" />
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding data_chegada_galpao, StringFormat=\{0:dd/MM/yyyy\}}" />
-                            <telerik:GridViewDataColumn DataMemberBinding="{Binding hora_chegada_galpao, StringFormat=\{0:hh:mm\}}" />
+                            <telerik:GridViewDataColumn DataMemberBinding="{Binding hora_chegada_galpao, StringFormat=\{0:HH:mm\}}" />
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding placa_caminhao}" />
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding transportadora}" />
                             <telerik:GridViewDataColumn DataMemberBinding="{Binding obs_embalagem}" />

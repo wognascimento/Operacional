@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace Operacional.Views.Transporte;
 
@@ -23,16 +24,39 @@ public partial class TransporteDesmontagem : UserControl
         InitializeComponent();
         this.DataContext = new TransporteDesmontagemViewModel();
         Loaded += TransporteDesmontagem_Loaded;
+        PreviewKeyDown += AtualizarPorTecla;
+    }
+
+    private bool carregado;
+    private bool atualizando;
+
+    private async void AtualizarPorTecla(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F5) return;
+        e.Handled = true;
+        if (e.IsRepeat || atualizando || !GridManualRefresh.PodeAtualizar(radGridView)) return;
+        await AtualizarAsync();
     }
 
     private async void TransporteDesmontagem_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!carregado) await AtualizarAsync();
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (atualizando) return;
+        atualizando = true;
         try
         {
             if (DataContext is TransporteDesmontagemViewModel vm)
             {
-                await vm.GetTransportesAsync();
-                await vm.GetTransportadorasAsync();
+                await GridManualRefresh.AtualizarAsync(radGridView, async () =>
+                {
+                    await vm.GetTransportadorasAsync();
+                    await vm.GetTransportesAsync();
+                });
+                carregado = true;
             }
         }
         catch (PostgresException ex)
@@ -43,6 +67,7 @@ public partial class TransporteDesmontagem : UserControl
         {
             MessageBox.Show("Erro inesperado: " + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally { atualizando = false; }
     }
 
     private void RadGridView_RowValidating(object sender, Telerik.Windows.Controls.GridViewRowValidatingEventArgs e)
@@ -53,14 +78,23 @@ public partial class TransporteDesmontagem : UserControl
         var vm = (TransporteDesmontagemViewModel)DataContext;
         ValidatedGridSave.Save(sender, e, async () =>
         {
-            await vm.AtualizarTransporteAsync(new OperacionalTranporteDesmontagemModel
+            var quantidadeAnterior = item.Cargas.Count;
+            if (item.num_caminhoes_desmont < quantidadeAnterior &&
+                MessageBox.Show(Window.GetWindow(this),
+                    $"Reduzir de {quantidadeAnterior} para {item.num_caminhoes_desmont} caminhoes de {item.siglaserv}?\nOs ultimos caminhoes e seus romaneios serao excluidos somente se nao houver dados preenchidos, itens ou movimentacoes.",
+                    "Confirmar reducao", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                throw new InvalidOperationException("Reducao cancelada. Pressione ESC para restaurar a quantidade.");
+            var transporte = new OperacionalTranporteDesmontagemModel
             {
+                versao = item.versao,
                 siglaserv = item.siglaserv,
                 prazo_chegada = Convert.ToInt16(item.prazo_chegada),
                 volume_carga_desmontagem = Convert.ToInt16(item.volume_carga_desmontagem),
                 num_caminhoes_desmont = Convert.ToInt16(item.num_caminhoes_desmont),
                 transportadora = item.transportadora
-            }, item.data_inicio_desmontagem);
+            };
+            await vm.AtualizarTransporteAsync(transporte, item.data_inicio_desmontagem, quantidadeAnterior);
+            item.versao = transporte.versao;
         }, async () =>
         {
             item.Cargas = await vm.CaminhoesSigla(item.siglaserv);
@@ -77,6 +111,7 @@ public partial class TransporteDesmontagem : UserControl
                 var carga = new t_cargas_desmontagem
                 {
                     id = c.id,
+                    versao = c.versao,
                     siglaserv = c.siglaserv,
                     data_chegada_shopping = c.data_chegada_shopping,
                     data_saida_shopping = c.data_saida_shopping,
@@ -102,6 +137,7 @@ public partial class TransporteDesmontagem : UserControl
 
             await ((TransporteDesmontagemViewModel)DataContext).UpsertcargaDesmontagem(carga);
             c.id = checked((int)carga.id);
+            c.versao = carga.versao;
         });
     }
 }
@@ -130,12 +166,13 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
 
         var sqlTransporte = @"
             SELECT
-                *
-            FROM operacional.qryfrmtranspdesmont;"; // ajuste schema/nome se necessário
+                v.*, t.xmin::text AS versao
+            FROM operacional.qryfrmtranspdesmont v
+            LEFT JOIN operacional.t_tranportes_desmont t ON t.siglaserv = v.siglaserv;";
 
         var sqlCargas = @"
             SELECT
-                *
+                *, xmin::text AS versao
             FROM operacional.t_cargas_desmontagem;"; // ajuste schema/nome se necessário
 
         using var conn = new NpgsqlConnection(BaseSettings.ConnectionString);
@@ -156,6 +193,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                 .OrderBy(c => c.caminhao)
                 .Select(c => new OperacionalCargaDesmontagemModel
                 {
+                    versao = c.versao,
                     id = c.id,
                     siglaserv = c.siglaserv,
                     data_chegada_shopping = c.data_chegada_shopping,
@@ -188,6 +226,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
         var resultado = new ObservableCollection<TranspDesmontDTO>(
             [.. qryList.Select(q => new TranspDesmontDTO
                 {
+                    versao = q.versao,
                     siglaserv = q.siglaserv,
                     transporte = q.transporte,
                     regiao = q.regiao,
@@ -217,7 +256,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
 
     }
 
-    public async Task<bool> AtualizarTransporteAsync(OperacionalTranporteDesmontagemModel transporteAtualizado, DateTime? data)
+    public async Task<bool> AtualizarTransporteAsync(OperacionalTranporteDesmontagemModel transporteAtualizado, DateTime? data, int quantidadeAnterior)
     {
         using var conn = new NpgsqlConnection(BaseSettings.ConnectionString);
 
@@ -242,19 +281,24 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
         await conn.OpenAsync();
         await using var trans = await conn.BeginTransactionAsync();
         var anterior = await conn.QuerySingleAsync<OperacionalTranporteDesmontagemModel>(
-            "SELECT * FROM operacional.t_tranportes_desmont WHERE siglaserv = @siglaserv FOR UPDATE;", transporteAtualizado, trans);
+            "SELECT *, xmin::text AS versao FROM operacional.t_tranportes_desmont WHERE siglaserv = @siglaserv FOR UPDATE;", transporteAtualizado, trans);
+        if (string.IsNullOrEmpty(transporteAtualizado.versao) || anterior.versao != transporteAtualizado.versao)
+            throw new InvalidOperationException("Este transporte foi alterado em outra tela ou estacao. Cancele a edicao e pressione F5.");
         if (await conn.ExecuteAsync(sqlUpdate, transporteAtualizado, trans) != 1)
             throw new InvalidOperationException("Transporte nao encontrado. Recarregue a tela.");
         await SincronizarCaminhoes(transporteAtualizado.siglaserv, transporteAtualizado.num_caminhoes_desmont,
-            data, transporteAtualizado.transportadora, conn, trans, anterior.transportadora != transporteAtualizado.transportadora);
+            data, transporteAtualizado.transportadora, conn, trans, anterior.transportadora != transporteAtualizado.transportadora, quantidadeAnterior);
+        var versao = await conn.QuerySingleAsync<string>(
+            "SELECT xmin::text FROM operacional.t_tranportes_desmont WHERE siglaserv=@siglaserv", transporteAtualizado, trans);
         await trans.CommitAsync();
+        transporteAtualizado.versao = versao;
         return true;
     }
     public async Task SincronizarCaminhoes(
         string siglaServ,
         int? totalCaminhoes,
         DateTime? data,
-        string transportadora, NpgsqlConnection conn, NpgsqlTransaction trans, bool atualizarTransportadora)
+        string transportadora, NpgsqlConnection conn, NpgsqlTransaction trans, bool atualizarTransportadora, int quantidadeAnterior)
     {
         try
         {
@@ -274,8 +318,13 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                 sqlSelect, new { siglaServ }, trans)).ToList();
 
             int atuais = caminhoesExistentes.Count;
+            if (atuais != quantidadeAnterior)
+                throw new InvalidOperationException("As cargas mudaram desde a abertura. Cancele a edicao e pressione F5.");
             if (atuais > totalCaminhoes)
-                throw new InvalidOperationException("A reducao excluiria cargas e romaneios existentes. Revise as cargas antes de reduzir a quantidade.");
+            {
+                await ReducaoCargasDesmontagem.RemoverAsync(conn, trans, siglaServ, caminhoesExistentes, totalCaminhoes.Value);
+                atuais = caminhoesExistentes.Count;
+            }
             var numeros = caminhoesExistentes.Select(c => int.TryParse(c.caminhao, out var n) ? n : 0).ToHashSet();
             int proximoNumero = 1;
 
@@ -309,8 +358,10 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                     );
 
                     // Chamar sincronização de UPDATE
-                    await SyncCargaParaRomaneio(conn, trans, updated);
+                    await SyncCargaParaRomaneio(conn, trans, updated, data);
                 }
+                else
+                    await SyncCargaParaRomaneio(conn, trans, cam, data);
             }
 
             // ============================================
@@ -342,7 +393,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                     var inserted = await conn.QuerySingleAsync<OperacionalCargaDesmontagemModel>(
                         sqlInsert, novo, trans);
 
-                    await SyncCargaParaRomaneio(conn, trans, inserted);
+                    await SyncCargaParaRomaneio(conn, trans, inserted, data);
                 }
             }
 
@@ -363,8 +414,9 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
     private async Task SyncCargaParaRomaneio(
         IDbConnection conn,
         IDbTransaction trans,
-        OperacionalCargaDesmontagemModel newRow)
+        OperacionalCargaDesmontagemModel newRow, DateTime? inicioDesmontagem)
     {
+        var dataRomaneio = DataRomaneioDesmontagem.Resolver(inicioDesmontagem, DateTime.Today);
         // 1. Buscar codtransportadora (corrigido)
         int? codTransportadora = null;
 
@@ -396,14 +448,15 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
             await conn.ExecuteAsync(@"
                 UPDATE expedicao.t_romaneio
                 SET 
-                    codtransportadora = COALESCE(@codt, codtransportadora)
+                    codtransportadora = COALESCE(@codt, codtransportadora),
+                    data_carregamento = @data
                 WHERE shopping_destino = @sigla
                   AND numero_caminhao = @num
                   AND operacao = 'DESCARREGAMENTO SHOPPING';
             ",
                 new
                 {
-                    data = newRow.data_chegada_shopping,
+                    data = dataRomaneio,
                     codt = codTransportadora, // se null, mantém a antiga
                     sigla = newRow.siglaserv,
                     num = numeroCaminhao
@@ -420,7 +473,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
             ",
                 new
                 {
-                    data = newRow.data_chegada_shopping,
+                    data = dataRomaneio,
                     codt = codTransportadora,
                     num = numeroCaminhao,
                     sigla = newRow.siglaserv
@@ -431,7 +484,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
     public async Task<ObservableCollection<OperacionalCargaDesmontagemModel>> CaminhoesSigla(string siglaServ)
     {
         using var conn = new NpgsqlConnection(BaseSettings.ConnectionString);
-        var sql = @"SELECT * FROM operacional.t_cargas_desmontagem WHERE siglaserv = @siglaServ ORDER BY caminhao";
+        var sql = @"SELECT *, xmin::text AS versao FROM operacional.t_cargas_desmontagem WHERE siglaserv = @siglaServ ORDER BY caminhao";
         var lista = (await conn.QueryAsync<OperacionalCargaDesmontagemModel>(sql, new { siglaServ })).ToList();
         return new ObservableCollection<OperacionalCargaDesmontagemModel>(lista);
     }

@@ -21,15 +21,35 @@ public partial class CargaDesmontagem : UserControl
         InitializeComponent();
         DataContext = new CargaDesmontagemViewModel();
         Loaded += CargaDesmontagem_Loaded;
+        PreviewKeyDown += AtualizarPorTecla;
+    }
+
+    private bool carregado;
+    private bool atualizando;
+
+    private async void AtualizarPorTecla(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F5) return;
+        e.Handled = true;
+        if (e.IsRepeat || atualizando || !GridManualRefresh.PodeAtualizar(radGridView)) return;
+        await AtualizarAsync();
     }
 
     private async void CargaDesmontagem_Loaded(object sender, RoutedEventArgs e)
     {
+        if (!carregado) await AtualizarAsync();
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (atualizando) return;
+        atualizando = true;
         try
         {
             Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = Cursors.Wait; });
             CargaDesmontagemViewModel vm = (CargaDesmontagemViewModel)DataContext;
-            await vm.GetDesmontDetalhesAsync();
+            await GridManualRefresh.AtualizarAsync(radGridView, vm.GetDesmontDetalhesAsync);
+            carregado = true;
             Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException pgEx)
@@ -42,6 +62,7 @@ public partial class CargaDesmontagem : UserControl
             Operacional.ErrorDialog.Show(ex, "Erro inesperado");
             Application.Current.Dispatcher.Invoke(() => { Mouse.OverrideCursor = null; });
         }
+        finally { atualizando = false; }
     }
 
     private void RadGridView_RowValidating(object sender, Telerik.Windows.Controls.GridViewRowValidatingEventArgs e)
@@ -53,6 +74,7 @@ public partial class CargaDesmontagem : UserControl
             var carga = new t_cargas_desmontagem
             {
                 id = linha.id,
+                versao = linha.versao,
                 siglaserv = linha.sigla_serv,
                 data_chegada_shopping = linha.data_chegada_shopping,
                 data_saida_shopping = linha.data_saida_shopping,
@@ -76,6 +98,7 @@ public partial class CargaDesmontagem : UserControl
             };
             await ((CargaDesmontagemViewModel)DataContext).GravarAsync(carga);
             linha.id = carga.id;
+            linha.versao = carga.versao;
         });
     }
 }
@@ -90,7 +113,10 @@ public partial class CargaDesmontagemViewModel : ObservableObject
     public async Task GetDesmontDetalhesAsync()
     {
         using var conn = new NpgsqlConnection(BaseSettings.ConnectionString);
-        var sql = @"SELECT * FROM operacional.qrytranspdesmont_detalhes ORDER BY data_chegada_shopping, sigla_serv";
+        var sql = @"SELECT v.*, c.xmin::text AS versao
+                    FROM operacional.qrytranspdesmont_detalhes v
+                    LEFT JOIN operacional.t_cargas_desmontagem c ON c.id = v.id
+                    ORDER BY v.data_chegada_shopping, v.sigla_serv";
         var lista = (await conn.QueryAsync<TranspDesmontDetalheModel>(sql)).ToList();
         CargasDesmontagem = new ObservableCollection<TranspDesmontDetalheModel>(lista);
     }

@@ -2,6 +2,7 @@
 
 public class TranspDesmontDetalheModel
 {
+    public string? versao { get; set; }
     public long id { get; set; }
     public string sigla_serv { get; set; }
     public string cidade { get; set; }

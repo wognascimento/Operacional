@@ -98,6 +98,7 @@
                 <telerik:RadMenuItem Header="Transporte Montagem" Click="OnCartaTransporteMontagemClick"/>
                 <telerik:RadMenuItem Header="Apoio Montagem" Click="OnCartaApoioMontagemClick"/>
                 <telerik:RadMenuItem Header="Início Desmontagem" Click="OnCartaInicioDesmontagemClick"/>
+                <telerik:RadMenuItem Header="Transporte Desmontagem" Click="OnCartaTransporteDesmontagemClick"/>
                 <telerik:RadMenuItem Header="Apoio Desmontagem" Click="OnCartaApoioDesmontagemClick"/>
                 <telerik:RadMenuItem Header="Manutenção" Click="OnCartaManutencaoClick"/>
             </telerik:RadMenuItem>

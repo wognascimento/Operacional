@@ -162,6 +162,11 @@ namespace Operacional
             adicionarFilho(new Views.Cartas.CartaInicioDesmontagem(), "CARTA - INÍCIO DESMONTAGEM", "CARTA_INICIO_DESMONTAGEM");
         }
 
+        private void OnCartaTransporteDesmontagemClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
+        {
+            adicionarFilho(new Views.Cartas.CartaTransporteDesmontagem(), "CARTA - TRANSPORTE DESMONTAGEM", "CARTA_TRANSPORTE_DESMONTAGEM");
+        }
+
         private void OnCartaApoioDesmontagemClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
         {
             adicionarFilho(new Views.Cartas.CartaApoioDesmontagem(), "CARTA - APOIO DESMONTAGEM", "CARTA_APOIO_DESMONTAGEM");

@@ -36,6 +36,7 @@ internal static class CartaDocumento
         Directory.CreateDirectory(pasta);
         var excel = Path.Combine(pasta, "destinatario.xlsx");
         string nomePlanilha;
+        string? caminhoes = null;
         using (var origem = new XLWorkbook(planilha))
         using (var destino = new XLWorkbook())
         {
@@ -48,6 +49,12 @@ internal static class CartaDocumento
             var emailCol = target.Row(1).CellsUsed().Single(c =>
                 c.GetString().Equals("email", StringComparison.OrdinalIgnoreCase)).Address.ColumnNumber;
             target.Cell(2, emailCol).Value = item.Email;
+            if (Path.GetFileName(modelo).Equals("MODELO_CARTA_TRANSPORTE_DESMONTAGEM.docx", StringComparison.OrdinalIgnoreCase))
+            {
+                var coluna = target.Row(1).CellsUsed().Single(c => c.GetString() == "caminhoes").Address.ColumnNumber;
+                caminhoes = target.Cell(2, coluna).GetString();
+                target.Column(coluna).Delete();
+            }
             destino.SaveAs(excel);
         }
         var carta = Path.Combine(pasta, "carta.docx");
@@ -60,6 +67,7 @@ internal static class CartaDocumento
             XDocument xml;
             using (var input = entry.Open()) xml = XDocument.Load(input);
             XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            if (caminhoes != null) TabelaCaminhoes.Preencher(zip, caminhoes);
             xml.Root?.Element(w + "mailMerge")?.Remove();
             using var output = entry.Open();
             output.SetLength(0);

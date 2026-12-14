@@ -40,6 +40,7 @@ public partial class EnvioCartasWindow : Window
         Assunto.Text = tipo switch
         {
             "INICIO_MONTAGEM" => $"INICIO MONTAGEM DECORAÇÃO DE NATAL {ano}",
+            "TRANSPORTE_DESMONTAGEM" => $"TRANSPORTE PARA A DESMONTAGEM DECORAÇÃO DE NATAL {ano}",
             "TRANSPORTE_MONTAGEM" => $"TRANSPORTE PARA A MONTAGEM DECORAÇÃO DE NATAL {ano}",
             "APOIO_MONTAGEM" => $"EQUIPAMENTO DE APOIO PARA A MONTAGEM DECORAÇÃO DE NATAL {ano}",
             "INICIO_DESMONTAGEM" => $"INÍCIO DA DESMONTAGEM DECORAÇÃO DE NATAL {ano}",

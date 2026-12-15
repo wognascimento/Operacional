@@ -90,6 +90,7 @@
                 <telerik:RadMenuItem Header="Criticidade"/>
                 <telerik:RadMenuItem Header="Consultas">
                     <telerik:RadMenuItem Header="Geral" Click="OnOpenConsultaGeralClick"/>
+                    <telerik:RadMenuItem Header="Programação Geral" Click="OnGeralFormatadoClick"/>
                 </telerik:RadMenuItem>
             </telerik:RadMenuItem>
 

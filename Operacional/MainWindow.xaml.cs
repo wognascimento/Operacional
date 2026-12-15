@@ -526,6 +526,23 @@ namespace Operacional
             adicionarFilho(new Programacao(), "PROGRAMAÇÃO MANUTENÇÃO", "PROGRAMACAO_MANUTENCAO");
         }
 
+        private async void OnGeralFormatadoClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
+        {
+            var menu = (Telerik.Windows.Controls.RadMenuItem)sender;
+            if (!menu.IsEnabled) return;
+            menu.IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                var path = SistemaPathResolver.GetImpressosPath("PROGRAMACAO_MANUTENCAO.xlsx");
+                var conexao = BaseSettings.ConnectionString;
+                await Task.Run(() => ManutencaoExcel.Exportar(conexao, path));
+                SistemaPathResolver.OpenFile(path);
+            }
+            catch (Exception ex) { ErrorDialog.Show(ex, "Geral Formatado"); }
+            finally { menu.IsEnabled = true; Mouse.OverrideCursor = null; }
+        }
+
         private async void OnOpenConsultaGeralClick(object sender, Telerik.Windows.RadRoutedEventArgs e)
         {
             try

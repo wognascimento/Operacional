@@ -74,26 +74,32 @@ public partial class TransporteDesmontagem : UserControl
     {
         if (e.Row?.IsInEditMode != true) return;
         if (e.Row.Item is not TranspDesmontDTO item) return;
-        if (item.num_caminhoes_desmont < 0) { e.IsValid = false; return; }
+        if (item.num_caminhoes_desmont is null or < 0) { e.IsValid = false; return; }
         var vm = (TransporteDesmontagemViewModel)DataContext;
         ValidatedGridSave.Save(sender, e, async () =>
         {
-            var quantidadeAnterior = item.Cargas.Count;
-            if (item.num_caminhoes_desmont < quantidadeAnterior &&
-                MessageBox.Show(Window.GetWindow(this),
-                    $"Reduzir de {quantidadeAnterior} para {item.num_caminhoes_desmont} caminhoes de {item.siglaserv}?\nOs ultimos caminhoes e seus romaneios serao excluidos somente se nao houver dados preenchidos, itens ou movimentacoes.",
-                    "Confirmar reducao", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-                throw new InvalidOperationException("Reducao cancelada. Pressione ESC para restaurar a quantidade.");
+            var anteriores = item.Cargas.OrderBy(c => c.id).Select(c => (c.id, c.caminhao)).ToArray();
+            int quantidade = item.num_caminhoes_desmont.Value;
+            if (quantidade < anteriores.Length)
+            {
+                var excluir = anteriores.OrderByDescending(c => int.Parse(c.caminhao!))
+                    .Take(anteriores.Length - quantidade).Select(c => c.caminhao);
+                if (MessageBox.Show(Window.GetWindow(this),
+                    $"Reduzir de {anteriores.Length} para {quantidade} caminhões de {item.siglaserv}?\n\n" +
+                    $"Caminhões: {string.Join(", ", excluir)}.\nAs cargas e seus romaneios de desmontagem serão excluídos mesmo com dados preenchidos ou movimentações.\n\nConfirmar a exclusão definitiva?",
+                    "Confirmar redução", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    throw new InvalidOperationException("Redução cancelada. Pressione ESC para restaurar a quantidade.");
+            }
             var transporte = new OperacionalTranporteDesmontagemModel
             {
                 versao = item.versao,
                 siglaserv = item.siglaserv,
                 prazo_chegada = Convert.ToInt16(item.prazo_chegada),
                 volume_carga_desmontagem = Convert.ToInt16(item.volume_carga_desmontagem),
-                num_caminhoes_desmont = Convert.ToInt16(item.num_caminhoes_desmont),
+                num_caminhoes_desmont = Convert.ToInt16(quantidade),
                 transportadora = item.transportadora
             };
-            await vm.AtualizarTransporteAsync(transporte, item.data_inicio_desmontagem, quantidadeAnterior);
+            await vm.AtualizarTransporteAsync(transporte, item.data_inicio_desmontagem, anteriores);
             item.versao = transporte.versao;
         }, async () =>
         {
@@ -256,7 +262,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
 
     }
 
-    public async Task<bool> AtualizarTransporteAsync(OperacionalTranporteDesmontagemModel transporteAtualizado, DateTime? data, int quantidadeAnterior)
+    public async Task<bool> AtualizarTransporteAsync(OperacionalTranporteDesmontagemModel transporteAtualizado, DateTime? data, (int id, string? caminhao)[] anteriores)
     {
         using var conn = new NpgsqlConnection(BaseSettings.ConnectionString);
 
@@ -287,7 +293,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
         if (await conn.ExecuteAsync(sqlUpdate, transporteAtualizado, trans) != 1)
             throw new InvalidOperationException("Transporte nao encontrado. Recarregue a tela.");
         await SincronizarCaminhoes(transporteAtualizado.siglaserv, transporteAtualizado.num_caminhoes_desmont,
-            data, transporteAtualizado.transportadora, conn, trans, anterior.transportadora != transporteAtualizado.transportadora, quantidadeAnterior);
+            data, transporteAtualizado.transportadora, conn, trans, anterior.transportadora != transporteAtualizado.transportadora, anteriores);
         var versao = await conn.QuerySingleAsync<string>(
             "SELECT xmin::text FROM operacional.t_tranportes_desmont WHERE siglaserv=@siglaserv", transporteAtualizado, trans);
         await trans.CommitAsync();
@@ -298,7 +304,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
         string siglaServ,
         int? totalCaminhoes,
         DateTime? data,
-        string transportadora, NpgsqlConnection conn, NpgsqlTransaction trans, bool atualizarTransportadora, int quantidadeAnterior)
+        string transportadora, NpgsqlConnection conn, NpgsqlTransaction trans, bool atualizarTransportadora, (int id, string? caminhao)[] anteriores)
     {
         try
         {
@@ -318,7 +324,7 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                 sqlSelect, new { siglaServ }, trans)).ToList();
 
             int atuais = caminhoesExistentes.Count;
-            if (atuais != quantidadeAnterior)
+            if (!caminhoesExistentes.OrderBy(c => c.id).Select(c => (c.id, c.caminhao)).SequenceEqual(anteriores))
                 throw new InvalidOperationException("As cargas mudaram desde a abertura. Cancele a edicao e pressione F5.");
             if (atuais > totalCaminhoes)
             {
@@ -397,13 +403,6 @@ public partial class TransporteDesmontagemViewModel : ObservableObject
                 }
             }
 
-            // ============================================
-            // 4. Remover excedentes
-            // ============================================
-            else if (atuais > totalCaminhoes)
-            {
-                throw new InvalidOperationException("A reducao excluiria cargas e romaneios existentes. Revise as cargas antes de reduzir a quantidade.");
-            }
         }
         catch (Exception ex)
         {

@@ -16,20 +16,34 @@ public partial class CartaInicioDesmontagem : UserControl
         if (geracao != null)
             return;
 
+        if (DataInicial.SelectedDate is not DateTime inicio || DataFinal.SelectedDate is not DateTime fim)
+        {
+            MessageBox.Show("Informe a data inicial e a data final.", "Início Desmontagem",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (inicio.Date > fim.Date || fim.Date == DateTime.MaxValue.Date)
+        {
+            MessageBox.Show("Informe um período válido, com a data final igual ou posterior à inicial.",
+                "Início Desmontagem", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         using var cancelamento = new CancellationTokenSource();
         geracao = cancelamento;
         pastaGerada = null;
-        Gerar.IsEnabled = false;
+        Gerar.IsEnabled = CamposPeriodo.IsEnabled = false;
         AbrirPasta.IsEnabled = false;
         Cancelar.Visibility = Visibility.Visible;
         Resultado.Text = "Consultando dados...";
 
         try
         {
-            var resultado = await CartaInicioDesmontagemService.GerarAsync(cancelamento.Token);
+            var resultado = await CartaInicioDesmontagemService.GerarAsync(inicio, fim, cancelamento.Token);
             if (resultado == null)
             {
-                Resultado.Text = "Nenhum registro encontrado.";
+                Resultado.Text = "Nenhum registro encontrado no período informado.";
                 return;
             }
 
@@ -50,7 +64,7 @@ public partial class CartaInicioDesmontagem : UserControl
         finally
         {
             geracao = null;
-            Gerar.IsEnabled = true;
+            Gerar.IsEnabled = CamposPeriodo.IsEnabled = true;
             AbrirPasta.IsEnabled = pastaGerada != null;
             Cancelar.Visibility = Visibility.Collapsed;
         }

@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using Operacional.DataBase;
 using System.Data;
 using System.IO;
@@ -22,12 +23,14 @@ internal static class CartaInicioDesmontagemService
         JOIN comercial.clientes AS c ON c.sigla = a.sigla
         LEFT JOIN operacional.qryrespdec AS r ON r.sigla = c.sigla
         GROUP BY a.sigla, r.contato, r.email, c.nome, c.ddd, c.fone1, c.fone2, c.fax, c.cidade, c.est, c.nome_fantasia
+        HAVING min(d.data_inicio_desmontagem) >= @inicio
+           AND min(d.data_inicio_desmontagem) < @fimExclusivo
         ORDER BY a.sigla, r.contato
         """;
 
     internal sealed record Resultado(string Carta, string Planilha, int Registros);
 
-    public static async Task<Resultado?> GerarAsync(CancellationToken cancellationToken)
+    public static async Task<Resultado?> GerarAsync(DateTime inicio, DateTime fim, CancellationToken cancellationToken)
     {
         var settings = DataBaseSettings.Instance;
         var modelo = SistemaPathResolver.GetModeloPath("MODELO_CARTA INICIO_DESMONTAGEM.docx");
@@ -37,6 +40,8 @@ internal static class CartaInicioDesmontagemService
         {
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand(Consulta, connection) { CommandTimeout = 120 };
+            command.Parameters.AddWithValue("inicio", NpgsqlDbType.Date, DateOnly.FromDateTime(inicio));
+            command.Parameters.AddWithValue("fimExclusivo", NpgsqlDbType.Date, DateOnly.FromDateTime(fim).AddDays(1));
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             for (var i = 0; i < reader.FieldCount; i++)
                 dados.Columns.Add(reader.GetName(i), reader.GetFieldType(i));

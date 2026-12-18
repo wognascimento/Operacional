@@ -49,7 +49,7 @@ public partial class CartaTransporteDesmontagem : UserControl
             var resultado = await CartaTransporteDesmontagemService.GerarAsync(inicio, fim, cancelamento.Token);
             if (resultado == null)
             {
-                Resultado.Text = "Nenhum registro encontrado no periodo informado.";
+                Resultado.Text = "Nenhuma carta encontrada. Confira a data de início da desmontagem e se o transporte está definido como CLIENTE.";
                 return;
             }
 

@@ -33,8 +33,10 @@ internal static class CartaTransporteDesmontagemService
         JOIN frota f ON f.sigla=b.sigla
         JOIN comercial.clientes c ON c.sigla=b.sigla
         LEFT JOIN (SELECT DISTINCT sigla, contato, email FROM operacional.qryrespdec) r ON r.sigla=b.sigla
-        WHERE b.transporte='CLIENTE' AND f.primeira >= @inicio AND f.primeira < @fimExclusivo
-        ORDER BY f.primeira, b.sigla, r.contato
+        WHERE b.transporte='CLIENTE'
+          AND b.mindedata_inicio_desmontagem >= @inicio
+          AND b.mindedata_inicio_desmontagem < @fimExclusivo
+        ORDER BY b.mindedata_inicio_desmontagem, b.sigla, r.contato
         """;
 
     internal sealed record Resultado(string Carta, string Planilha, int Registros);
